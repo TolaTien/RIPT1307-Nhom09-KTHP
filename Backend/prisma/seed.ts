@@ -1,9 +1,28 @@
 import { v4 as uuidv4 } from 'uuid';
+import bcrypt from 'bcrypt';
 import { fakerVI as faker } from '@faker-js/faker';
 import { prisma } from '../src/config/prisma.ts';
 
 async function main() {
   console.log('Loading...');
+
+  const adminPassword = await bcrypt.hash('thuchanhlaptrinhweb', 12);
+  await prisma.users.upsert({
+    where: { email: 'admin@gmail.com' },
+    update: {
+      password: adminPassword,
+      role: 'admin',
+      status: 'active',
+    },
+    create: {
+      userId: uuidv4(),
+      email: 'admin@gmail.com',
+      password: adminPassword,
+      fullName: 'Admin',
+      role: 'admin',
+      status: 'active',
+    },
+  });
 
   // Clear existing bookings, price rules, and pitches to prevent key conflicts
   await prisma.booking.deleteMany({});
