@@ -61,7 +61,7 @@ export class StatisticService {
             by: ['address'],
             where: {
                 status: 'active',
-                address: dto.address ? { contains: dto.address } : undefined
+                address: dto.address ? { contains: dto.address, mode: 'insensitive' as const } : undefined
             },
             _count: { pitchId: true }
         });
@@ -76,7 +76,7 @@ export class StatisticService {
                     gte: start,
                     lte: end
                 },
-                pitch: dto.address ? { address: { contains: dto.address } } : undefined
+                pitch: dto.address ? { address: { contains: dto.address, mode: 'insensitive' as const } } : undefined
             },
             include: {
                 pitch: {
@@ -96,7 +96,7 @@ export class StatisticService {
                     gte: start,
                     lte: end
                 },
-                pitch: dto.address ? { address: { contains: dto.address } } : undefined
+                pitch: dto.address ? { address: { contains: dto.address, mode: 'insensitive' as const } } : undefined
             }
         });
 
@@ -185,7 +185,7 @@ export class StatisticService {
     };
 
     static async getSystemOverview(dto: GetSystemOverview) {
-        const pitchAddressFilter = dto.address ? { contains: dto.address } : undefined;
+        const pitchAddressFilter = dto.address ? { contains: dto.address, mode: 'insensitive' as const } : undefined;
 
         const [totalUsers, totalPitches, totalPendingRequests] = await Promise.all([
             prisma.users.count(),
@@ -233,7 +233,7 @@ export class StatisticService {
                     gte: start,
                     lte: end
                 },
-                pitch: dto.address ? { address: { contains: dto.address } } : undefined
+                pitch: dto.address ? { address: { contains: dto.address, mode: 'insensitive' as const } } : undefined
             },
             include: {
                 payments: true,

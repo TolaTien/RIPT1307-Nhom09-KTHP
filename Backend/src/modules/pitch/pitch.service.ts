@@ -13,8 +13,8 @@ export class PitchService {
         const filter: any = {};
         if (query.status) filter.status = query.status;
         if (query.category) filter.pitchCategory = query.category;
-        if (query.address) filter.address = query.address;
-        if (query.search) filter.namePitch = { contains: query.search }; //Note: Giống regex trong mongoose
+        if (query.address) filter.address = { equals: query.address, mode: 'insensitive' };
+        if (query.search) filter.namePitch = { contains: query.search, mode: 'insensitive' }; //Note: Giống regex trong mongoose
 
         const pitches = await prisma.pitch.findMany({
             where: filter,

@@ -13,9 +13,9 @@ export class AdminUserService {
         const whereCondition = search
             ? {
                 OR: [
-                    { fullName: { contains: search } },
-                    { email: { contains: search } },
-                    { phone: { contains: search } },
+                    { fullName: { contains: search, mode: 'insensitive' as const } },
+                    { email: { contains: search, mode: 'insensitive' as const } },
+                    { phone: { contains: search, mode: 'insensitive' as const } },
                 ],
             }
             : {};
@@ -54,7 +54,8 @@ export class AdminUserService {
     }
 
     static async createUser(data: any) {
-        const existingUser = await prisma.users.findUnique({ where: { email: data.email } });
+        const normalizedEmail = data.email.trim().toLowerCase();
+        const existingUser = await prisma.users.findUnique({ where: { email: normalizedEmail } });
         if (existingUser) {
             throw new ApiError(StatusCodes.CONFLICT, "Email đã tồn tại trong hệ thống");
         }
@@ -64,7 +65,7 @@ export class AdminUserService {
         const newUser = await prisma.users.create({
             data: {
                 userId: uuidv4(),
-                email: data.email,
+                email: normalizedEmail,
                 password: hashedPassword,
                 fullName: data.fullName,
                 phone: data.phone,
@@ -85,10 +86,13 @@ export class AdminUserService {
 
         const updateData: any = {};
 
-        if (data.email && data.email !== user.email) {
-            const existingUser = await prisma.users.findUnique({ where: { email: data.email } });
-            if (existingUser) throw new ApiError(StatusCodes.CONFLICT, "Email này đã được sử dụng");
-            updateData.email = data.email;
+        if (data.email) {
+            const normalizedEmail = data.email.trim().toLowerCase();
+            if (normalizedEmail !== user.email.toLowerCase()) {
+                const existingUser = await prisma.users.findUnique({ where: { email: normalizedEmail } });
+                if (existingUser) throw new ApiError(StatusCodes.CONFLICT, "Email này đã được sử dụng");
+                updateData.email = normalizedEmail;
+            }
         }
 
         if (data.fullName) updateData.fullName = data.fullName;

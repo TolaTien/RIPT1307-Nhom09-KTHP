@@ -4,7 +4,7 @@ generator client {
 }
 
 datasource db {
-  provider = "mysql"
+  provider = "postgresql"
   url      = env("DATABASE_URL")
 }
 
@@ -14,8 +14,8 @@ model booking {
   pitchId             String?                @db.VarChar(50)
   phone               String?                @db.VarChar(20)
   status              booking_status?        @default(pending)
-  startTime           DateTime?              @db.DateTime(0)
-  endTime             DateTime?              @db.DateTime(0)
+  startTime           DateTime?              @db.Timestamp(0)
+  endTime             DateTime?              @db.Timestamp(0)
   paymentStatus       booking_paymentStatus? @default(pending)
   pitchPriceAtBooking Int?               
   total               Int?               
@@ -28,8 +28,8 @@ model booking {
   payments            payments[]
   notification        notification[]
 
-  @@index([pitchId], map: "pitchId")
-  @@index([userId], map: "userId")
+  @@index([pitchId])
+  @@index([userId])
 }
 
 model bookingservices {
@@ -43,8 +43,8 @@ model bookingservices {
   booking               booking?  @relation(fields: [bookId], references: [bookId], onDelete: Cascade, onUpdate: NoAction, map: "bookingservices_ibfk_1")
   services              services? @relation(fields: [serviceId], references: [serviceId], onDelete: NoAction, onUpdate: NoAction, map: "bookingservices_ibfk_2")
 
-  @@index([bookId], map: "bookId")
-  @@index([serviceId], map: "serviceId")
+  @@index([bookId])
+  @@index([serviceId])
 }
 
 model commentlike {
@@ -56,7 +56,7 @@ model commentlike {
   comments  comments  @relation(fields: [commentId], references: [commentId], onDelete: Cascade, onUpdate: NoAction, map: "commentlike_ibfk_2")
 
   @@id([userId, commentId])
-  @@index([commentId], map: "commentId")
+  @@index([commentId])
 }
 
 model comments {
@@ -73,9 +73,9 @@ model comments {
   comments       comments?     @relation("commentsTocomments", fields: [parentId], references: [commentId], onDelete: Cascade, onUpdate: NoAction, map: "comments_ibfk_3")
   other_comments comments[]    @relation("commentsTocomments")
 
-  @@index([parentId], map: "parentId")
-  @@index([postId], map: "postId")
-  @@index([userId], map: "userId")
+  @@index([parentId])
+  @@index([postId])
+  @@index([userId])
 }
 
 model payments {
@@ -88,12 +88,12 @@ model payments {
   gatewayOrderId       String?                 @unique @db.VarChar(100)
   gatewayTransactionId String?                 @db.VarChar(100)
   gatewayStatus        String?                 @db.VarChar(50)
-  paidAt               DateTime?               @db.DateTime(0)
+  paidAt               DateTime?               @db.Timestamp(0)
   createdAt            DateTime?               @default(now()) @db.Timestamp(0)
   updatedAt            DateTime?               @updatedAt @db.Timestamp(0)
   booking              booking?                @relation(fields: [bookingId], references: [bookId], onDelete: Cascade, onUpdate: NoAction, map: "payments_ibfk_1")
 
-  @@index([bookingId], map: "bookingId")
+  @@index([bookingId])
 }
 
 model pitch {
@@ -111,14 +111,14 @@ model pitch {
 model pitchprice {
   id        String    @id @db.VarChar(50)
   pitchId   String?   @db.VarChar(50)
-  startTime DateTime? @db.DateTime(0)
-  endTime   DateTime? @db.DateTime(0)
+  startTime DateTime? @db.Timestamp(0)
+  endTime   DateTime? @db.Timestamp(0)
   price     Int?  
   createdAt DateTime? @default(now()) @db.Timestamp(0)
   updatedAt DateTime? @updatedAt @db.Timestamp(0)
   pitch     pitch?    @relation(fields: [pitchId], references: [pitchId], onDelete: Cascade, onUpdate: NoAction, map: "pitchprice_ibfk_1")
 
-  @@index([pitchId], map: "pitchId")
+  @@index([pitchId])
 }
 
 model post {
@@ -133,7 +133,7 @@ model post {
   postlike    postlike[]
   notification notification[]
 
-  @@index([hostId], map: "hostId")
+  @@index([hostId])
 }
 
 model postlike {
@@ -145,7 +145,7 @@ model postlike {
   post      post      @relation(fields: [postId], references: [postId], onDelete: Cascade, onUpdate: NoAction, map: "postlike_ibfk_2")
 
   @@id([userId, postId])
-  @@index([postId], map: "postId")
+  @@index([postId])
 }
 
 model cancelrequests {
@@ -156,8 +156,8 @@ model cancelrequests {
   users   users   @relation(fields: [userId], references: [userId], onDelete: Cascade, onUpdate: NoAction, map: "cancelrequests_ibfk_1")
   booking booking @relation(fields: [bookId], references: [bookId], onDelete: Cascade, onUpdate: NoAction, map: "cancelrequests_ibfk_2")
 
-  @@index([bookId], map: "bookId")
-  @@index([userId], map: "userId")
+  @@index([bookId])
+  @@index([userId])
 }
 
 model services {
@@ -207,9 +207,9 @@ model notification {
   booking     booking?            @relation(fields: [bookId], references: [bookId], onDelete: Cascade, onUpdate: NoAction, map: "notification_ibfk_2")
   post        post?               @relation(fields: [postId], references: [postId], onDelete: Cascade, onUpdate: NoAction, map: "notification_ibfk_3")
 
-  @@index([userId], map: "userId")
-  @@index([bookId], map: "bookId")
-  @@index([postId], map: "postId")
+  @@index([userId])
+  @@index([bookId])
+  @@index([postId])
 }
 
 model ai_conversation {
@@ -221,7 +221,7 @@ model ai_conversation {
 
   ai_message     ai_message[]
 
-  @@index([userId], map: "userId")
+  @@index([userId])
 }
 
 model ai_message {
@@ -233,7 +233,7 @@ model ai_message {
 
   ai_conversation ai_conversation   @relation(fields: [conversationId], references: [conversationId], onDelete: Cascade, onUpdate: NoAction, map: "ai_message_ibfk_1")
 
-  @@index([conversationId], map: "conversationId")
+  @@index([conversationId])
 }
 
 enum users_role {

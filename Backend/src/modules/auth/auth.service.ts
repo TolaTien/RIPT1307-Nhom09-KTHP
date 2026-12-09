@@ -11,7 +11,8 @@ export class AuthService {
         if(!dto.email || !dto.password) {
             throw new ApiError(StatusCodes.BAD_REQUEST, "Vui lòng nhập đầy đủ thông tin");
         }
-        const user = await prisma.users.findUnique({ where: { email: dto.email}});
+        const normalizedEmail = dto.email.trim().toLowerCase();
+        const user = await prisma.users.findUnique({ where: { email: normalizedEmail }});
         if(!user){
             throw new ApiError(StatusCodes.BAD_REQUEST, "User không tồn tại");
         };
@@ -42,7 +43,7 @@ export class AuthService {
         };
 
         const user = await prisma.users.findFirst({
-            where: {email: dto.email}
+            where: { email: dto.email.trim().toLowerCase() }
         });
 
         if(user){
@@ -55,7 +56,7 @@ export class AuthService {
         const newUser = await prisma.users.create({ 
             data: {
                 userId: uuidv4(),
-                email: dto.email,
+                email: dto.email.trim().toLowerCase(),
                 password: hashPassword,
                 role: 'user',
                 fullName: dto.fullName,

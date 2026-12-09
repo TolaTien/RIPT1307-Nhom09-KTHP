@@ -14,12 +14,15 @@ export class UserService {
         }
 
         const update: any = {};
-        if(dto.email && dto.email !== user.email) {
-            const existingUser = await prisma.users.findFirst({ where: {email: dto.email}});
-            if(existingUser){
-                throw new ApiError(StatusCodes.CONFLICT, "Email này đã tồn tại");
+        if (dto.email) {
+            const normalizedEmail = dto.email.trim().toLowerCase();
+            if (normalizedEmail !== user.email.toLowerCase()) {
+                const existingUser = await prisma.users.findFirst({ where: { email: normalizedEmail } });
+                if (existingUser) {
+                    throw new ApiError(StatusCodes.CONFLICT, "Email này đã tồn tại");
+                }
+                update.email = normalizedEmail;
             }
-            update.email = dto.email;
         }
 
         if(dto.phone && dto.phone !== user?.phone) update.phone = dto.phone;
