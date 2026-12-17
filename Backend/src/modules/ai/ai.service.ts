@@ -13,7 +13,88 @@ type GeminiContent = {
   parts: any[];
 };
 
+const DEFAULT_GEMINI_MODELS = [
+  "gemini-3.5-flash-lite",
+  "gemini-3.1-flash-lite",
+  "gemini-3.8-flash",
+  "gemini-3.6-flash",
+  "gemini-2.5-flash-lite",
+];
+
+const RPM_TPM_COOLDOWN_MS = 65 * 1000;
+const RPD_COOLDOWN_MS = 15 * 60 * 1000;
+const NOT_FOUND_COOLDOWN_MS = 60 * 60 * 1000;
+const GENERIC_ERROR_COOLDOWN_MS = 30 * 1000;
+
 export class AiService {
+  private static currentModelIndex = 0;
+  private static modelCooldownUntil = new Map<string, number>();
+
+  private static getConfiguredModels(): string[] {
+    const rawModels = process.env.GEMINI_MODEL || "";
+    const parsed = rawModels
+      .split(",")
+      .map((m) => m.trim())
+      .filter((m) => m.length > 0);
+
+    const uniqueModels = Array.from(new Set(parsed));
+    return uniqueModels.length > 0 ? uniqueModels : DEFAULT_GEMINI_MODELS;
+  }
+
+  private static isApiKeyError(error: any): boolean {
+    const status = Number(error?.status || error?.code || 0);
+    const message = String(error?.message || "");
+    return (
+      message.includes("API_KEY_INVALID") ||
+      message.includes("API key not valid") ||
+      status === 401 ||
+      (status === 403 && /api.?key|permission|unauthenticated/i.test(message))
+    );
+  }
+
+  private static getModelCooldownMs(error: any): number {
+    const status = Number(error?.status || error?.code || 0);
+    const message = String(error?.message || "");
+
+    if (status === 404 || /NOT_FOUND|is not found/i.test(message)) {
+      return NOT_FOUND_COOLDOWN_MS;
+    }
+
+    if (
+      status === 429 ||
+      status === 503 ||
+      /RESOURCE_EXHAUSTED|quota|rate.?limit|too many requests|tokens?|overloaded|UNAVAILABLE/i.test(message)
+    ) {
+      if (/per.?day|daily|rpd|GenerateRequestsPerDay/i.test(message)) {
+        return RPD_COOLDOWN_MS;
+      }
+      return RPM_TPM_COOLDOWN_MS;
+    }
+
+    return GENERIC_ERROR_COOLDOWN_MS;
+  }
+
+  private static getOrderedCandidateIndices(models: string[]): number[] {
+    const now = Date.now();
+    const startIdx = this.currentModelIndex % models.length;
+    const available: number[] = [];
+    const coolingDown: Array<{ idx: number; until: number }> = [];
+
+    for (let offset = 0; offset < models.length; offset++) {
+      const idx = (startIdx + offset) % models.length;
+      const model = models[idx];
+      const until = this.modelCooldownUntil.get(model) ?? 0;
+
+      if (until <= now) {
+        available.push(idx);
+      } else {
+        coolingDown.push({ idx, until });
+      }
+    }
+
+    coolingDown.sort((a, b) => a.until - b.until);
+    return [...available, ...coolingDown.map((item) => item.idx)];
+  }
   static async createConversation(dto: CreateConversationInput) {
     return prisma.ai_conversation.create({
       data: {
@@ -171,9 +252,8 @@ export class AiService {
   }
 
   private static async callGeminiWithTools(role: Role, contents: GeminiContent[], userId: string) {
-    const rawModels = process.env.GEMINI_MODEL
-    const models = rawModels.split(",").map(m => m.trim()).filter(m => m.length > 0);
-    const apiKey = process.env.GEMINI_API_KEY;
+    const models = this.getConfiguredModels();
+    const apiKey = process.env.GEMINI_API_KEY?.trim();
 
     if (!apiKey) {
       throw new ApiError(StatusCodes.INTERNAL_SERVER_ERROR, "Chưa cấu hình GEMINI_API_KEY");
@@ -185,8 +265,10 @@ export class AiService {
     const systemInstruction = `${basePrompt}\n\n${POLICY_CONTEXT}\n\nHôm nay là ngày: ${new Date().toISOString().split('T')[0]}\nMúi giờ: GMT+7.`;
 
     let lastError: any;
+    const candidateIndices = this.getOrderedCandidateIndices(models);
 
-    for (const model of models) {
+    for (const idx of candidateIndices) {
+      const model = models[idx];
       try {
         const currentContents = [...contents];
 
@@ -245,10 +327,26 @@ export class AiService {
           throw new ApiError(StatusCodes.BAD_GATEWAY, "Gemini không trả về nội dung");
         }
 
+        this.modelCooldownUntil.delete(model);
+        this.currentModelIndex = idx;
         return text;
       } catch (error: any) {
-        console.error(`Lỗi với Model ${model}:`, error.message);
+        console.error(`Lỗi với Model ${model}:`, error?.message || error);
         lastError = error;
+
+        if (this.isApiKeyError(error)) {
+          throw new ApiError(
+            StatusCodes.BAD_GATEWAY,
+            "API key Gemini không hợp lệ hoặc đã hết hạn. Vui lòng kiểm tra lại GEMINI_API_KEY."
+          );
+        }
+
+        const cooldownMs = this.getModelCooldownMs(error);
+        this.modelCooldownUntil.set(model, Date.now() + cooldownMs);
+        this.currentModelIndex = (idx + 1) % models.length;
+        console.warn(
+          `Model ${model} tạm nghỉ ${Math.round(cooldownMs / 1000)}s, chuyển sang model tiếp theo: ${models[this.currentModelIndex]}`
+        );
       }
     }
 
